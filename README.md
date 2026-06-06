@@ -3,7 +3,7 @@
 
   <h1>Freqtrade Strategy — ViprasolEmaStrategy</h1>
 
-  <p><strong>A ready-to-use Freqtrade <code>IStrategy</code> with EMA/RSI indicators and clear entry/exit rules.</strong></p>
+  <p><strong>A production-grade, fully hyperoptable Freqtrade <code>IStrategy</code>: EMA crossover confirmed by RSI, ADX, Bollinger Bands, a volume surge, and a higher-timeframe trend bias — with protections and an ATR-aware custom stoploss.</strong></p>
 
   <p><em>Built and maintained by Viprasol Tech.</em></p>
 
@@ -11,6 +11,8 @@
     <a href="https://github.com/Viprasol-Tech/freqtrade-strategy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
     <a href="https://github.com/Viprasol-Tech/freqtrade-strategy"><img src="https://img.shields.io/badge/freqtrade-stable-blue.svg" alt="Freqtrade" /></a>
     <a href="https://github.com/Viprasol-Tech/freqtrade-strategy"><img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python 3.10+" /></a>
+    <a href="https://github.com/Viprasol-Tech/freqtrade-strategy"><img src="https://img.shields.io/badge/version-0.2.0-orange.svg" alt="Version 0.2.0" /></a>
+    <a href="https://github.com/Viprasol-Tech/freqtrade-strategy"><img src="https://img.shields.io/badge/interface-v3-blueviolet.svg" alt="IStrategy v3" /></a>
     <a href="https://github.com/Viprasol-Tech/freqtrade-strategy/stargazers"><img src="https://img.shields.io/github/stars/Viprasol-Tech/freqtrade-strategy?style=social" alt="Stars" /></a>
   </p>
 </div>
@@ -20,44 +22,47 @@
 ## Overview
 
 `ViprasolEmaStrategy` is a trend-following [Freqtrade](https://www.freqtrade.io/)
-strategy. It enters long when a fast EMA crosses above a slow EMA while RSI
-confirms healthy (but not exhausted) momentum, and exits on trend reversal or
-overbought conditions. Risk is managed with a staged `minimal_roi`, a hard
-`stoploss`, and a trailing stop.
+strategy that only takes a long when **multiple, independent filters agree**: a
+fast EMA crosses above a slow EMA, RSI shows healthy (but not exhausted)
+momentum, ADX confirms the trend is real, price sits below the upper Bollinger
+Band (so we aren't chasing a top), there's a genuine volume surge, and the
+higher-timeframe (4h) 200-EMA bias is bullish. It exits on trend reversal,
+overbought momentum, or over-extension above the upper band.
 
-The strategy file lives at
-[`user_data/strategies/ViprasolEmaStrategy.py`](user_data/strategies/ViprasolEmaStrategy.py)
-and a sane, dry-run-by-default [`config.json`](config.json) is included.
+Risk is managed with a staged `minimal_roi`, a hard `stoploss`, a native
+trailing stop, **protections** (cooldown, drawdown, low-profit, stoploss guard),
+and an **ATR-aware `custom_stoploss`** that ratchets tighter as a trade profits.
+
+Everything that defines the edge is exposed as a **hyperopt parameter**, so the
+whole strategy can be tuned with `freqtrade hyperopt`.
+
+- Strategy: [`user_data/strategies/ViprasolEmaStrategy.py`](user_data/strategies/ViprasolEmaStrategy.py)
+- Config (dry-run by default): [`config.json`](config.json)
 
 ## Features
 
-- **Pure `IStrategy` implementation** — drops straight into any Freqtrade
-  installation (interface version 3).
-- **EMA crossover + RSI filter** — `populate_indicators`, `populate_entry_trend`,
-  and `populate_exit_trend` with readable, commented rules.
-- **Higher-timeframe trend filter** — a 200 EMA on the 4h chart via the
-  `@informative` decorator.
-- **Built-in risk management** — staged `minimal_roi`, hard `stoploss`, and a
-  trailing stop that only activates once a profit offset is reached.
-- **Hyperoptable** — EMA periods and RSI thresholds are exposed as
-  `IntParameter`s, ready for `freqtrade hyperopt`.
-- **Dry-run safe defaults** — `config.json` ships with `dry_run: true` and empty
-  API keys so you cannot accidentally trade live.
+- 📈 **Pure `IStrategy` (interface v3)** — drops straight into any Freqtrade install.
+- 🧩 **Multi-filter entries** — EMA crossover + RSI band + ADX/DI + Bollinger + volume surge.
+- 🕓 **Higher-timeframe bias** — 200-EMA on the 4h chart via the `@informative` decorator and an explicit `informative_pairs()`.
+- 🛡️ **Protections** — `CooldownPeriod`, `MaxDrawdown`, `LowProfitPairs`, and a toggleable `StoplossGuard`.
+- 🎯 **ATR-aware custom stoploss** — ratchets the stop tighter as profit grows, on top of the native trailing stop.
+- 🔧 **Fully hyperoptable** — `IntParameter`, `DecimalParameter`, and `BooleanParameter` across `buy`, `sell`, and `protection` spaces.
+- 📊 **`plot_config` included** — EMAs + Bollinger on the main plot; RSI, ADX, and volume-ratio subplots.
+- ✅ **Confirmation hook** — `confirm_trade_entry` rejects flat/zero-volume candles.
+- 🧪 **Dry-run safe defaults** — `config.json` ships with `dry_run: true` and empty API keys.
+- 🧰 **Production config** — six pairlist filters, blacklist for leveraged/stable pairs, Telegram notifications, and an `edge` block (disabled).
 
 ## Requirements
 
 - Python 3.10+
-- [Freqtrade](https://www.freqtrade.io/en/stable/installation/) (stable) with
-  TA-Lib installed
+- [Freqtrade](https://www.freqtrade.io/en/stable/installation/) (stable) with TA-Lib installed
 
 > Freqtrade is **not** bundled with this repo — it is a full trading framework.
 > This repository ships only the strategy and config you drop into it.
 
-## Quickstart
+## Install & run on Freqtrade
 
 ### 1. Install Freqtrade
-
-Follow the official install guide. The quickest path on Linux/macOS:
 
 ```bash
 git clone https://github.com/freqtrade/freqtrade.git
@@ -71,15 +76,13 @@ On Windows, the Docker install is recommended — see the
 
 ### 2. Add this strategy and config
 
-Copy the files from this repo into your Freqtrade `user_data` directory:
-
 ```bash
 cp /path/to/freqtrade-strategy/user_data/strategies/ViprasolEmaStrategy.py \
    user_data/strategies/
 cp /path/to/freqtrade-strategy/config.json .
 ```
 
-### 3. Download market data for backtesting
+### 3. Download market data (the 4h informative needs its own timeframe)
 
 ```bash
 freqtrade download-data \
@@ -98,20 +101,29 @@ freqtrade backtesting \
   --timerange 20240101-20240601
 ```
 
-### 5. Optimise (optional)
+### 5. Optimise with hyperopt (optional)
 
-The strategy exposes EMA periods and RSI thresholds for hyperopt:
+The strategy exposes `buy`, `sell`, and `protection` spaces:
 
 ```bash
 freqtrade hyperopt \
   --config config.json \
   --strategy ViprasolEmaStrategy \
   --hyperopt-loss SharpeHyperOptLoss \
-  --spaces buy sell \
-  --epochs 100
+  --spaces buy sell protection \
+  --epochs 200
 ```
 
-### 6. Dry-run (paper trading)
+### 6. Visualise
+
+```bash
+freqtrade plot-dataframe \
+  --config config.json \
+  --strategy ViprasolEmaStrategy \
+  --pairs BTC/USDT
+```
+
+### 7. Dry-run (paper trading)
 
 `config.json` ships with `dry_run: true`, so this trades with simulated money:
 
@@ -119,7 +131,7 @@ freqtrade hyperopt \
 freqtrade trade --config config.json --strategy ViprasolEmaStrategy
 ```
 
-### 7. Going live
+### 8. Going live
 
 Only after you are satisfied with backtests **and** an extended dry-run:
 
@@ -127,19 +139,58 @@ Only after you are satisfied with backtests **and** an extended dry-run:
 2. Set `dry_run` to `false` in `config.json`.
 3. Change every `CHANGE_ME` placeholder in the `api_server` block.
 
-## Strategy parameters
+## Inputs / parameters
 
-| Parameter | Default | Meaning |
-|-----------|---------|---------|
-| `timeframe` | `1h` | Base candle timeframe |
-| `fast_ema_period` | `12` | Fast EMA length |
-| `slow_ema_period` | `26` | Slow EMA length |
-| `buy_rsi_floor` | `30` | Minimum RSI to allow entries |
-| `buy_rsi_ceiling` | `70` | Maximum RSI to allow entries |
-| `sell_rsi` | `78` | RSI level that forces an exit |
-| `stoploss` | `-0.10` | Hard stop (-10%) |
-| `minimal_roi` | staged | Take-profit by trade age |
-| `trailing_stop` | `true` | Trailing stop enabled |
+| Parameter | Space | Type | Default | Meaning |
+|-----------|-------|------|---------|---------|
+| `fast_ema_period` | buy | Int | `12` | Fast EMA length |
+| `slow_ema_period` | buy | Int | `26` | Slow EMA length |
+| `buy_rsi_floor` | buy | Int | `30` | Minimum RSI to allow entries |
+| `buy_rsi_ceiling` | buy | Int | `70` | Maximum RSI to allow entries |
+| `buy_adx_min` | buy | Int | `25` | Minimum ADX (trend strength) to enter |
+| `buy_volume_factor` | buy | Decimal | `1.2` | Volume must exceed this × rolling mean |
+| `buy_use_htf_trend` | buy | Boolean | `true` | Require bullish 4h 200-EMA bias |
+| `sell_rsi` | sell | Int | `78` | RSI level that forces an exit |
+| `sell_on_bb_upper` | sell | Boolean | `true` | Exit when close > upper Bollinger Band |
+| `csl_atr_multiplier` | sell | Decimal | `2.0` | ATR multiple for the custom stoploss |
+| `cooldown_lookback` | protection | Int | `5` | Cooldown candles after a trade |
+| `stop_duration` | protection | Int | `60` | Pause length (candles) when a guard triggers |
+| `use_stoploss_guard` | protection | Boolean | `true` | Enable the `StoplossGuard` protection |
+| `stoploss` | — | float | `-0.10` | Hard stop (-10%) |
+| `minimal_roi` | — | dict | staged | Take-profit by trade age |
+| `trailing_stop` | — | bool | `true` | Native trailing stop enabled |
+
+## Roadmap
+
+- [x] EMA crossover + RSI filter (v0.1.0)
+- [x] ADX / DI trend-strength filter
+- [x] Bollinger Bands (entry guard + exit)
+- [x] Volume-surge confirmation
+- [x] Protections (cooldown, drawdown, low-profit, stoploss guard)
+- [x] ATR-aware custom stoploss
+- [x] `plot_config` and explicit `informative_pairs()`
+- [ ] Optional short side (`can_short`) for futures mode
+- [ ] Position adjustment / DCA entries
+- [ ] Sample hyperopt results and walk-forward notes
+- [ ] CI workflow that runs `py_compile` and validates `config.json`
+
+## FAQ
+
+**Does this guarantee profit?** No. It is an educational template. Backtest and
+dry-run it yourself; past performance does not predict the future.
+
+**Which exchange does it use?** The config targets Binance spot by default, but
+any ccxt-supported exchange Freqtrade lists will work — adjust the `exchange`
+block and pairlist.
+
+**Why is `startup_candle_count` 200?** The 4h 200-EMA informative indicator needs
+200 prior 4h candles before it produces valid values.
+
+**Can I disable the higher-timeframe filter?** Yes — set `buy_use_htf_trend` to
+`false` (it's a hyperopt `BooleanParameter`).
+
+**The volume surge filter blocks most entries — is that wrong?** Lower
+`buy_volume_factor` toward `1.0`, or include it in your hyperopt `buy` space.
 
 ## Contributing
 
