@@ -1,0 +1,10 @@
+# This strategy targets the Freqtrade trading framework.
+# Install Freqtrade (which bundles pandas, TA-Lib bindings, ccxt, etc.) via the
+# official installer rather than pip-installing it here:
+#   https://www.freqtrade.io/en/stable/installation/
+#
+# The strategy file imports the following at runtime, all provided by a standard
+# Freqtrade installation:
+freqtrade
+TA-Lib
+pandas

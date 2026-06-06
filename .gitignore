@@ -1,0 +1,41 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+.env
+
+# Freqtrade runtime artifacts
+user_data/backtest_results/
+user_data/data/
+user_data/logs/
+user_data/hyperopt_results/
+user_data/hyperopts/
+user_data/notebooks/
+user_data/plot/
+user_data/models/
+tradesv3.sqlite
+tradesv3.dryrun.sqlite
+*.sqlite
+*.sqlite-journal
+
+# Secrets / live config overrides
+config-live.json
+config-private.json
+*.key
+*.secret
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Tooling caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
