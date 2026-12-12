@@ -64,7 +64,7 @@ from freqtrade.strategy import (
     IStrategy,
     informative,
 )
-from freqtrade.strategy import qtpylib
+from technical import qtpylib
 
 
 class ViprasolEmaStrategy(IStrategy):
